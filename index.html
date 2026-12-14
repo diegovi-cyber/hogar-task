@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="es"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>HOGAR TASK</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1E1B4B;--c1:#3B82F6;--c2:#22D3EE}
+*{box-sizing:border-box}
+body{margin:0;font:600 15px Nunito,system-ui,sans-serif;color:var(--ink);min-height:100vh;
+ background:#EEF2FF radial-gradient(circle at 0% 0%,#FDE68A88 0,transparent 35%),radial-gradient(circle at 100% 15%,#F9A8D466 0,transparent 35%),radial-gradient(circle at 50% 100%,#93C5FD66 0,transparent 40%)}
+h1,h2,h3{font-family:'Baloo 2',Nunito,sans-serif;margin:0;line-height:1.1}
+.wrap{max-width:520px;margin:0 auto;padding:14px 14px 40px}
+.hero{border-radius:30px;padding:18px;color:#fff;background:linear-gradient(135deg,var(--c1),var(--c2));box-shadow:0 10px 0 var(--c1),0 22px 34px rgba(41,36,91,.28);position:relative;overflow:hidden}
+.hero:before{content:"";position:absolute;width:180px;height:180px;border-radius:50%;background:rgba(255,255,255,.16);right:-60px;top:-70px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.between{justify-content:space-between}
+.avatar{width:58px;height:58px;border-radius:50%;background:rgba(255,255,255,.28);display:grid;place-items:center;font-size:30px;border:3px solid rgba(255,255,255,.6)}
+.chip{background:#fff;color:var(--ink);border-radius:18px;padding:8px 14px;font:800 16px 'Baloo 2',sans-serif}
+.card{background:#fff;border-radius:26px;padding:16px;margin:14px 0;border:3px solid #fff;box-shadow:0 8px 0 -2px #E0E7FF,0 16px 26px rgba(30,27,75,.12);border-left:10px solid var(--c1)}
+.card h3{font-size:20px}
+.emoji{font-size:34px;line-height:1}
+.btn{border:0;border-radius:18px;padding:13px 18px;font:800 16px Nunito,sans-serif;color:#fff;background:#22C55E;box-shadow:0 6px 0 #15803D;cursor:pointer;width:100%;margin-top:10px}
+.btn:active{transform:translateY(5px);box-shadow:0 1px 0 #15803D}
+.btn.sec{background:#fff;color:var(--ink);box-shadow:0 6px 0 #CBD5E1;border:2px solid #E2E8F0}
+input,textarea{width:100%;padding:12px 14px;border:2px solid #E0E7FF;border-radius:16px;font:600 15px Nunito,sans-serif;margin:6px 0;background:#F8FAFF}
+label{font-size:13px;color:#64748B;display:block;margin-top:10px;font-weight:800}
+.pill{display:inline-block;padding:5px 11px;border-radius:99px;font:800 12px Nunito,sans-serif;color:#fff;white-space:nowrap}
+.Pendiente{background:#FBBF24;color:#713F12}.Por{background:#3B82F6}.Cerrada{background:#16A34A}
+.err{color:#E11D48;font-weight:800;margin:8px 0}
+.ok{color:#15803D;font-weight:800;margin:6px 0}
+.muted{color:#64748B;font-size:14px}
+.mascot{font-size:64px;text-align:center;display:block;margin:10px 0;animation:bob 2.4s ease-in-out infinite}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+.card{animation:pop .3s ease both}
+@keyframes pop{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+#toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,30px);background:var(--ink);color:#fff;padding:13px 18px;border-radius:20px;opacity:0;transition:.3s;font:800 15px Nunito,sans-serif;max-width:90%;text-align:center}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+</style></head>
+<body>
+<div class="wrap" id="app"></div>
+<div id="toast"></div>
+<script>
+/* PEGA AQUÍ la URL de tu Apps Script (la que termina en /exec) */
+const APP='PEGA_AQUI_LA_URL_DE_APPS_SCRIPT';
+const CODIGO=new URLSearchParams(location.search).get('c')||'';
+let D=null, err={}, draft={}, enviando=false;
+
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),2800)}
+
+async function cargar(){
+  try{
+    const r=await fetch(`${APP}?codigo=${encodeURIComponent(CODIGO)}`);
+    const j=await r.json();
+    D=j;
+  }catch(e){ if(!D) D={error:'Sin conexión. Reintentando…'} }
+  if(!enviando) render();
+}
+
+async function reportar(id){
+  if(enviando) return;
+  const foto=draft['f-'+id]||'';
+  const t=D.tareas.find(x=>x.id===id);
+  if(t&&t.foto&&!foto){err[id]='Esta tarea necesita una foto';render();return}
+  enviando=true;
+  try{
+    const r=await fetch(APP,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body:JSON.stringify({accion:'reportar',codigo:CODIGO,id,comentario:draft['c-'+id]||'',foto})});
+    const j=await r.json();
+    if(j.error){err[id]=j.error}
+    else{toast('📨 ¡Enviado! Vivi lo revisará');delete draft['c-'+id];delete draft['f-'+id];open_=null}
+  }catch(e){err[id]='No se pudo enviar. Revisa tu conexión'}
+  enviando=false;
+  await cargar();
+}
+let open_=null;
+
+function render(){
+  const app=document.getElementById('app');
+  if(!CODIGO){app.innerHTML=`<div class="card" style="text-align:center;margin-top:30px"><span class="mascot">🔗</span><h3>Falta tu enlace</h3><p class="muted">Pídele a Vivi tu enlace personal.</p></div>`;return}
+  if(!D){app.innerHTML=`<div class="card" style="text-align:center;margin-top:30px"><span class="mascot">⏳</span><h3>Cargando tus tareas…</h3></div>`;return}
+  if(D.error){app.innerHTML=`<div class="card" style="text-align:center;margin-top:30px"><span class="mascot">😴</span><h3>${esc(D.error)}</h3></div>`;return}
+  const hecho=D.tareas.filter(t=>t.estado==='Cerrada').length, pct=D.tareas.length?Math.round(100*hecho/D.tareas.length):0;
+  let b=`<div class="hero"><div class="row between"><div class="row" style="flex-wrap:nowrap"><span class="avatar">${esc(D.avatar)}</span>
+    <div><h2 style="font-size:26px">Hola, ${esc(D.nombre)}</h2><div style="opacity:.92;font-size:14px">${hecho} de ${D.tareas.length} tareas de hoy</div></div></div>
+    <span class="chip">⭐ ${D.puntos} pts</span></div>
+    <div style="margin-top:12px;background:rgba(255,255,255,.3);border-radius:99px;height:14px;overflow:hidden"><i style="display:block;height:100%;width:${pct}%;background:#FBBF24;border-radius:99px"></i></div></div>`;
+  b+=D.tareas.length?D.tareas.map(card).join(''):`<div class="card" style="text-align:center"><span class="mascot" style="font-size:48px">🎉</span><h3>¡Hoy no tienes tareas!</h3></div>`;
+  app.innerHTML=b;
+}
+function card(t){
+  const cls=t.estado==='Por validar'?'Por':t.estado;
+  let acc='';
+  if(t.estado==='Pendiente'){
+    if(t.obs) acc+=`<p class="err">↩️ Devuelta: ${esc(t.obs)}</p>`;
+    if(open_!==t.id) acc+=`<button class="btn" onclick="abrir('${esc(t.id)}')">📸 Reportar cumplimiento</button>`;
+    else{
+      acc+=`<label>Comentario (opcional)</label><textarea id="c-${esc(t.id)}" rows="2" oninput="draft['c-${esc(t.id)}']=this.value">${esc(draft['c-'+t.id]||'')}</textarea>`;
+      if(t.foto) acc+=`<label>Foto de evidencia (obligatoria)</label><input type="file" accept="image/*" onchange="draft['f-${esc(t.id)}']=this.files[0]?this.files[0].name:'';render()">${draft['f-'+t.id]?`<p class="ok">📷 ${esc(draft['f-'+t.id])}</p>`:''}`;
+      if(err[t.id]) acc+=`<p class="err">${esc(err[t.id])}</p>`;
+      acc+=`<button class="btn" onclick="reportar('${esc(t.id)}')">¡Listo! Enviar</button><button class="btn sec" onclick="abrir('${esc(t.id)}')">Cancelar</button>`;
+    }
+  } else if(t.estado==='Por validar') acc=`<p class="muted" style="margin:6px 0 0">⏳ Esperando a Vivi</p>`;
+  else acc=`<p class="ok">🎉 ¡Aprobada!</p>`;
+  return `<div class="card"><div class="row between" style="flex-wrap:nowrap;margin-bottom:6px">
+    <div class="row" style="flex-wrap:nowrap"><span class="emoji">${esc(t.emoji)}</span><h3>${esc(t.tarea)}</h3></div>
+    <span class="pill ${cls}">${esc(t.estado)}</span></div>${acc}</div>`;
+}
+function abrir(id){open_=open_===id?null:id;err={};render()}
+/* Se actualiza sola cada 20 segundos, sin recargar la página */
+cargar();
+setInterval(cargar,20000);
+</script>
+</body></html>
