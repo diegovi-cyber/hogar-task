@@ -42,19 +42,29 @@ label{font-size:13px;color:#64748B;display:block;margin-top:10px;font-weight:800
 <div id="toast"></div>
 <script>
 /* PEGA AQUÍ la URL de tu Apps Script (la que termina en /exec) */
-const APP='PEGA_AQUI_LA_URL_DE_APPS_SCRIPT';
+const APP='https://script.google.com/macros/s/AKfycbw8ww1wWMq20G9HWYVh6Os2q2EfgVtLpfaZDsWZVNIdOCS605g4Rh0l3rf3SzJwswdP/exec';
 const CODIGO=new URLSearchParams(location.search).get('c')||'';
 let D=null, err={}, draft={}, enviando=false;
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),2800)}
 
+function llamar(params){
+  return new Promise((ok,no)=>{
+    const cb='cb'+Math.random().toString(36).slice(2);
+    const s=document.createElement('script');
+    const limpiar=()=>{delete window[cb];s.remove()};
+    window[cb]=d=>{limpiar();ok(d)};
+    s.onerror=()=>{limpiar();no(new Error('red'))};
+    s.src=APP+'?'+new URLSearchParams({...params,callback:cb});
+    document.body.appendChild(s);
+    setTimeout(()=>{if(window[cb]){limpiar();no(new Error('tiempo'))}},15000);
+  });
+}
+
 async function cargar(){
-  try{
-    const r=await fetch(`${APP}?codigo=${encodeURIComponent(CODIGO)}`);
-    const j=await r.json();
-    D=j;
-  }catch(e){ if(!D) D={error:'Sin conexión. Reintentando…'} }
+  try{ D=await llamar({codigo:CODIGO}) }
+  catch(e){ if(!D) D={error:'Sin conexión. Reintentando…'} }
   if(!enviando) render();
 }
 
@@ -65,9 +75,7 @@ async function reportar(id){
   if(t&&t.foto&&!foto){err[id]='Esta tarea necesita una foto';render();return}
   enviando=true;
   try{
-    const r=await fetch(APP,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
-      body:JSON.stringify({accion:'reportar',codigo:CODIGO,id,comentario:draft['c-'+id]||'',foto})});
-    const j=await r.json();
+    const j=await llamar({accion:'reportar',codigo:CODIGO,id,comentario:draft['c-'+id]||'',foto});
     if(j.error){err[id]=j.error}
     else{toast('📨 ¡Enviado! Vivi lo revisará');delete draft['c-'+id];delete draft['f-'+id];open_=null}
   }catch(e){err[id]='No se pudo enviar. Revisa tu conexión'}
